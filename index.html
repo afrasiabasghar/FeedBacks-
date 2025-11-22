@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Client Portal | Darson Securities</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f8fafc; }
+        .fade-in { animation: fadeIn 0.5s cubic-bezier(0.4, 0, 0.2, 1); }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .emoji-btn { transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); filter: grayscale(100%); opacity: 0.6; }
+        .emoji-btn:hover { transform: scale(1.15); filter: grayscale(0%); opacity: 1; }
+        .emoji-btn.selected { transform: scale(1.25); filter: grayscale(0%); opacity: 1; }
+        
+        /* Status Progress Bar Styles */
+        .status-step { position: relative; z-index: 10; }
+        .status-line { position: absolute; top: 14px; left: 0; right: 0; height: 3px; background: #e2e8f0; z-index: 0; }
+        .status-step.active .circle { background-color: #2563eb; border-color: #2563eb; color: white; box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.1); }
+        .status-step.completed .circle { background-color: #10b981; border-color: #10b981; color: white; }
+        .circle { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #cbd5e1; background: #fff; display: flex; align-items: center; justify-content: center; transition: all 0.3s; font-size: 10px; color: transparent; }
+        .status-step.completed .circle::after { content: '\f00c'; font-family: 'Font Awesome 6 Free'; font-weight: 900; }
+    </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+    <div id="toast-container" class="fixed top-6 right-6 z-[999] flex flex-col gap-3"></div>
+
+    <div id="app" class="min-h-screen flex flex-col">
+        
+        <!-- Navbar -->
+        <nav class="bg-white border-b border-slate-200 sticky top-0 z-40">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex justify-between h-16">
+                    <div class="flex items-center gap-3">
+                        <div class="bg-blue-600 w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-lg shadow-blue-600/20">
+                            <i class="fa-solid fa-chart-simple text-xl"></i>
+                        </div>
+                        <div>
+                            <h1 class="text-xl font-bold text-slate-900 tracking-tight">DARSON SECURITIES</h1>
+                            <p class="text-[10px] uppercase font-bold text-blue-600 tracking-widest">Client Portal</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center">
+                        <button id="logoutBtn" onclick="logout()" class="hidden text-sm font-medium text-slate-500 hover:text-red-600 transition flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-red-50">
+                            Logout <i class="fa-solid fa-arrow-right-from-bracket"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <!-- VIEW: Login -->
+        <div id="view-login" class="flex-grow flex items-center justify-center p-6 fade-in bg-slate-50">
+            <div class="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-100 p-8">
+                <div class="text-center mb-8">
+                    <h2 class="text-2xl font-bold text-slate-900">Welcome Back</h2>
+                    <p class="text-slate-500 mt-1">Access your secure feedback dashboard</p>
+                </div>
+                
+                <form onsubmit="handleLogin(event)" class="space-y-5">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Account Number</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-hashtag absolute left-4 top-3.5 text-slate-400"></i>
+                            <input type="text" id="accInput" required class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition font-medium" placeholder="Enter your ID">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">CNIC Number</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-id-card absolute left-4 top-3.5 text-slate-400"></i>
+                            <input type="text" id="cnicInput" required class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition font-medium" placeholder="Without dashes">
+                        </div>
+                    </div>
+                    <button type="submit" id="loginBtn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-blue-600/30 transition transform hover:-translate-y-0.5 active:translate-y-0">
+                        Verify Identity
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- VIEW: Dashboard -->
+        <div id="view-dashboard" class="hidden flex-grow bg-slate-50/50 fade-in">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+                
+                <!-- Welcome Section -->
+                <div class="bg-gradient-to-r from-blue-900 to-slate-900 rounded-2xl p-8 text-white shadow-xl mb-8 relative overflow-hidden">
+                    <div class="absolute top-0 right-0 opacity-10 transform translate-x-10 -translate-y-10">
+                        <i class="fa-solid fa-comments text-9xl"></i>
+                    </div>
+                    <div class="relative z-10">
+                        <h2 class="text-3xl font-bold mb-2">Hello, <span id="userName" class="text-blue-400">Client</span></h2>
+                        <p class="text-slate-300 max-w-xl text-lg">We value your voice. Submit your complaints or feedback directly to our administration for swift resolution.</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                    
+                    <!-- Submission Form (Left Side - 4 Columns) -->
+                    <div class="lg:col-span-4 space-y-6">
+                        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sticky top-24">
+                            <div class="flex items-center gap-3 mb-6 border-b border-slate-100 pb-4">
+                                <div class="bg-blue-50 text-blue-600 w-10 h-10 rounded-lg flex items-center justify-center">
+                                    <i class="fa-solid fa-pen-nib text-lg"></i>
+                                </div>
+                                <h3 class="font-bold text-lg text-slate-800">New Ticket</h3>
+                            </div>
+                            
+                            <form id="submissionForm" onsubmit="submitForm(event)" class="space-y-5">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-500 uppercase mb-2">Ticket Type</label>
+                                    <div class="grid grid-cols-2 gap-3">
+                                        <label class="cursor-pointer">
+                                            <input type="radio" name="ticketType" value="Feedback" class="peer sr-only" checked onchange="updateTypeSelect(this.value)">
+                                            <div class="text-center py-2 rounded-lg border border-slate-200 peer-checked:bg-blue-50 peer-checked:border-blue-500 peer-checked:text-blue-700 text-sm font-medium transition hover:bg-slate-50">
+                                                Feedback
+                                            </div>
+                                        </label>
+                                        <label class="cursor-pointer">
+                                            <input type="radio" name="ticketType" value="Complaint" class="peer sr-only" onchange="updateTypeSelect(this.value)">
+                                            <div class="text-center py-2 rounded-lg border border-slate-200 peer-checked:bg-red-50 peer-checked:border-red-500 peer-checked:text-red-700 text-sm font-medium transition hover:bg-slate-50">
+                                                Complaint
+                                            </div>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-500 uppercase mb-3">Rate Experience</label>
+                                    <div class="flex justify-between items-center bg-slate-50 rounded-xl p-4 border border-slate-100">
+                                        <button type="button" onclick="selectRating(1)" class="emoji-btn text-3xl" title="Terrible">😠</button>
+                                        <button type="button" onclick="selectRating(2)" class="emoji-btn text-3xl" title="Bad">🙁</button>
+                                        <button type="button" onclick="selectRating(3)" class="emoji-btn text-3xl" title="Neutral">😐</button>
+                                        <button type="button" onclick="selectRating(4)" class="emoji-btn text-3xl" title="Good">🙂</button>
+                                        <button type="button" onclick="selectRating(5)" class="emoji-btn text-3xl" title="Excellent">😍</button>
+                                    </div>
+                                    <p id="ratingLabel" class="text-center text-xs text-slate-400 mt-2 font-medium min-h-[1rem]"></p>
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-500 uppercase mb-2">Description</label>
+                                    <textarea id="subMessage" rows="5" required class="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:bg-white outline-none resize-none text-sm leading-relaxed" placeholder="Please describe your concern in detail..."></textarea>
+                                </div>
+
+                                <button type="submit" id="submitBtn" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3.5 rounded-xl shadow-lg transition flex items-center justify-center gap-2">
+                                    <span>Submit Ticket</span>
+                                    <i class="fa-solid fa-paper-plane text-xs"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- History Timeline (Right Side - 8 Columns) -->
+                    <div class="lg:col-span-8">
+                        <div class="flex items-center justify-between mb-6">
+                            <h3 class="font-bold text-xl text-slate-800 flex items-center gap-2">
+                                <i class="fa-solid fa-clock-rotate-left text-blue-600"></i> Ticket History
+                            </h3>
+                            <span class="text-xs font-medium text-slate-400 bg-white px-3 py-1 rounded-full border border-slate-200 shadow-sm">Real-time Tracking</span>
+                        </div>
+                        
+                        <div id="historyList" class="space-y-6">
+                            <!-- Dynamic Content -->
+                            <div class="flex flex-col items-center justify-center py-12 text-slate-400">
+                                <i class="fa-solid fa-circle-notch fa-spin text-3xl mb-3 text-blue-500"></i>
+                                <p>Syncing data...</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- FIREBASE LOGIC -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
+        import { getFirestore, collection, addDoc, query, where, getDocs, onSnapshot, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCzWlIrqD70GOE9ZYtJVjoDilwWFTUkDEg",
+            authDomain: "feedback-sys-ce390.firebaseapp.com",
+            databaseURL: "https://feedback-sys-ce390-default-rtdb.firebaseio.com",
+            projectId: "feedback-sys-ce390",
+            storageBucket: "feedback-sys-ce390.firebasestorage.app",
+            messagingSenderId: "320940548310",
+            appId: "1:320940548310:web:c53dd008515d28eb3e6977",
+            measurementId: "G-PM4P02RDCT"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const COL_CLIENTS = 'clients';
+        const COL_SUBMISSIONS = 'submissions';
+
+        let currentUser = null;
+        let currentRating = null;
+        let selectedType = 'Feedback';
+
+        // UI Helpers
+        window.updateTypeSelect = (val) => { selectedType = val; };
+        
+        window.selectRating = (val) => {
+            currentRating = val;
+            const labels = {1: "Very Dissatisfied", 2: "Dissatisfied", 3: "Neutral", 4: "Satisfied", 5: "Very Satisfied"};
+            document.getElementById('ratingLabel').innerText = labels[val];
+            document.querySelectorAll('.emoji-btn').forEach((btn, idx) => {
+                if (idx + 1 === val) btn.classList.add('selected');
+                else btn.classList.remove('selected');
+            });
+        };
+
+        window.showToast = (msg, type = 'success') => {
+            const container = document.getElementById('toast-container');
+            const div = document.createElement('div');
+            const styles = type === 'success' 
+                ? 'bg-emerald-500 text-white shadow-emerald-500/20' 
+                : 'bg-red-500 text-white shadow-red-500/20';
+            
+            div.className = `${styles} px-6 py-4 rounded-xl shadow-lg text-sm font-semibold flex items-center gap-3 fade-in transform translate-x-0 min-w-[300px]`;
+            div.innerHTML = `
+                <div class="bg-white/20 w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0">
+                    <i class="fa-solid ${type === 'success' ? 'fa-check' : 'fa-exclamation'} text-xs"></i>
+                </div>
+                <span>${msg}</span>
+            `;
+            container.appendChild(div);
+            setTimeout(() => {
+                div.style.opacity = '0';
+                div.style.transform = 'translateY(-10px)';
+                setTimeout(() => div.remove(), 300);
+            }, 3000);
+        };
+
+        // Auth
+        window.handleLogin = async (e) => {
+            e.preventDefault();
+            const acc = document.getElementById('accInput').value.trim();
+            const cnic = document.getElementById('cnicInput').value.trim();
+            const btn = document.getElementById('loginBtn');
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Verifying...';
+
+            try {
+                const q = query(collection(db, COL_CLIENTS), where("accountNumber", "==", acc), where("cnic", "==", cnic));
+                const snapshot = await getDocs(q);
+
+                if (!snapshot.empty) {
+                    const data = snapshot.docs[0].data();
+                    currentUser = data;
+                    document.getElementById('userName').textContent = data.name;
+                    document.getElementById('view-login').classList.add('hidden');
+                    document.getElementById('view-dashboard').classList.remove('hidden');
+                    document.getElementById('logoutBtn').classList.remove('hidden');
+                    initHistoryListener();
+                    window.showToast('Identity Verified Successfully');
+                } else {
+                    window.showToast('Invalid Credentials. Contact Support.', 'error');
+                }
+            } catch (err) {
+                console.error(err);
+                window.showToast('Network Error. Check connection.', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = 'Verify Identity';
+            }
+        };
+
+        // Realtime History
+        function initHistoryListener() {
+            if(!currentUser) return;
+            
+            const q = query(collection(db, COL_SUBMISSIONS), where("clientAccount", "==", currentUser.accountNumber));
+            
+            onSnapshot(q, (snapshot) => {
+                const list = document.getElementById('historyList');
+                list.innerHTML = '';
+                
+                // Convert to array and Filter ONLY Complaints
+                let submissions = [];
+                snapshot.forEach(doc => {
+                    submissions.push({ id: doc.id, ...doc.data() });
+                });
+
+                // FILTER: Only show Complaints (Hide Feedback)
+                submissions = submissions.filter(s => s.type === 'Complaint');
+
+                // Sort descending by timestamp
+                submissions.sort((a, b) => {
+                    const tA = a.timestamp ? a.timestamp.seconds : 0;
+                    const tB = b.timestamp ? b.timestamp.seconds : 0;
+                    return tB - tA;
+                });
+
+                if(submissions.length === 0) {
+                    list.innerHTML = `
+                        <div class="bg-white rounded-2xl p-12 text-center border border-dashed border-slate-300">
+                            <div class="bg-slate-50 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 text-slate-400">
+                                <i class="fa-regular fa-folder-open text-2xl"></i>
+                            </div>
+                            <h3 class="text-slate-900 font-bold">No Complaints Found</h3>
+                            <p class="text-slate-500 text-sm mt-1">You have no active or past complaints.</p>
+                        </div>`;
+                    return;
+                }
+
+                submissions.forEach(data => {
+                    const date = data.timestamp ? new Date(data.timestamp.seconds * 1000).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute:'2-digit' }) : 'Processing...';
+                    
+                    // Logic for Progress Bar
+                    let progressWidth = '0%';
+                    let stepSent = 'active';
+                    let stepReview = '';
+                    let stepResolved = '';
+
+                    if(data.status === 'Pending') {
+                        progressWidth = '5%';
+                        stepSent = 'active';
+                    } else if(data.status === 'In Progress') {
+                        progressWidth = '50%';
+                        stepSent = 'completed';
+                        stepReview = 'active';
+                    } else if(data.status === 'Resolved') {
+                        progressWidth = '100%';
+                        stepSent = 'completed';
+                        stepReview = 'completed';
+                        stepResolved = 'completed';
+                    }
+
+                    // Emojis
+                    const emojis = {1:'😠', 2:'🙁', 3:'😐', 4:'🙂', 5:'😍'};
+                    const mood = data.rating ? `<span class="text-2xl drop-shadow-sm" title="Rating">${emojis[data.rating]}</span>` : '';
+                    
+                    const item = document.createElement('div');
+                    item.className = "bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden transition hover:shadow-md";
+                    item.innerHTML = `
+                        <!-- Header: Ticket Info -->
+                        <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/80">
+                            <div class="flex items-center gap-4">
+                                <div class="w-10 h-10 rounded-full flex items-center justify-center ${data.type === 'Complaint' ? 'bg-red-100 text-red-600' : 'bg-blue-100 text-blue-600'}">
+                                    <i class="fa-solid ${data.type === 'Complaint' ? 'fa-triangle-exclamation' : 'fa-lightbulb'}"></i>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2">
+                                        <h4 class="font-bold text-slate-800 text-sm tracking-tight">${data.type.toUpperCase()} #${data.id.slice(0,6).toUpperCase()}</h4>
+                                        ${mood}
+                                    </div>
+                                    <p class="text-xs text-slate-500 font-medium">${date}</p>
+                                </div>
+                            </div>
+                            <span class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide border ${data.status === 'Resolved' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'}">
+                                ${data.status}
+                            </span>
+                        </div>
+
+                        <div class="p-6 space-y-8">
+                            
+                            <!-- Section 1: Client Submission -->
+                            <div>
+                                <h5 class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 flex items-center gap-2">
+                                    <i class="fa-solid fa-user"></i> Your Message
+                                </h5>
+                                <div class="bg-slate-50/50 rounded-xl p-4 border border-slate-100">
+                                    <p class="text-slate-700 text-sm leading-relaxed">${data.message}</p>
+                                </div>
+                            </div>
+
+                            <!-- Section 2: Live Tracking -->
+                            <div>
+                                <h5 class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+                                    <i class="fa-solid fa-satellite-dish"></i> Live Status Tracking
+                                </h5>
+                                <div class="relative flex justify-between items-center text-xs font-bold uppercase text-slate-400 px-2">
+                                    <!-- Background Line -->
+                                    <div class="status-line"></div>
+                                    <!-- Active Line -->
+                                    <div class="status-line bg-blue-500 transition-all duration-1000" style="width: ${progressWidth}"></div>
+                                    
+                                    <!-- Steps -->
+                                    <div class="status-step ${stepSent} relative z-10 flex flex-col items-center gap-2">
+                                        <div class="circle bg-white shadow-sm"><i class="fa-solid fa-paper-plane text-slate-400 text-[10px]"></i></div>
+                                        <span class="mt-2 text-[10px]">Sent</span>
+                                    </div>
+                                    <div class="status-step ${stepReview} relative z-10 flex flex-col items-center gap-2">
+                                        <div class="circle bg-white shadow-sm"><i class="fa-solid fa-glasses text-slate-400 text-[10px]"></i></div>
+                                        <span class="mt-2 text-[10px]">Review</span>
+                                    </div>
+                                    <div class="status-step ${stepResolved} relative z-10 flex flex-col items-center gap-2">
+                                        <div class="circle bg-white shadow-sm"><i class="fa-solid fa-check text-slate-400 text-[10px]"></i></div>
+                                        <span class="mt-2 text-[10px]">Resolved</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Section 3: Official Response -->
+                            <div>
+                                <h5 class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 flex items-center gap-2">
+                                    <i class="fa-solid fa-building-columns"></i> Official Response
+                                </h5>
+                                ${data.reply ? `
+                                    <div class="bg-gradient-to-br from-slate-900 to-slate-800 rounded-xl p-5 text-white shadow-md relative overflow-hidden group">
+                                        <div class="absolute right-0 top-0 p-4 opacity-5 group-hover:opacity-10 transition"><i class="fa-solid fa-quote-right text-4xl"></i></div>
+                                        <div class="flex items-center gap-3 mb-3 border-b border-white/10 pb-3">
+                                            <div class="bg-yellow-500 w-6 h-6 rounded flex items-center justify-center text-slate-900 text-xs">
+                                                <i class="fa-solid fa-shield-halved"></i>
+                                            </div>
+                                            <span class="font-bold text-xs tracking-wider text-yellow-500 uppercase">Administration</span>
+                                        </div>
+                                        <p class="text-slate-200 text-sm leading-relaxed">${data.reply}</p>
+                                        <div class="mt-3 text-[10px] text-slate-400 text-right flex justify-end items-center gap-1">
+                                            <i class="fa-solid fa-check-double text-green-500"></i> Replied
+                                        </div>
+                                    </div>
+                                ` : `
+                                    <div class="bg-white rounded-xl p-4 border border-dashed border-slate-300 flex items-center gap-3 text-slate-400 text-sm italic">
+                                        <div class="w-8 h-8 rounded-full bg-slate-50 flex items-center justify-center">
+                                            <i class="fa-solid fa-hourglass-half"></i>
+                                        </div>
+                                        <span>Our team is currently reviewing your ticket...</span>
+                                    </div>
+                                `}
+                            </div>
+                        </div>
+                    `;
+                    list.appendChild(item);
+                });
+            });
+        }
+
+        window.submitForm = async (e) => {
+            e.preventDefault();
+            if(!currentUser) return;
+            
+            const btn = document.getElementById('submitBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Processing...';
+
+            try {
+                await addDoc(collection(db, COL_SUBMISSIONS), {
+                    type: selectedType,
+                    message: document.getElementById('subMessage').value,
+                    rating: currentRating,
+                    clientName: currentUser.name,
+                    clientAccount: currentUser.accountNumber,
+                    status: 'Pending',
+                    reply: '',
+                    timestamp: serverTimestamp()
+                });
+                
+                document.getElementById('submissionForm').reset();
+                currentRating = null;
+                document.querySelectorAll('.emoji-btn').forEach(b => b.classList.remove('selected'));
+                document.getElementById('ratingLabel').innerText = '';
+                
+                window.showToast('Ticket Submitted Successfully');
+            } catch(err) {
+                console.error(err);
+                window.showToast('Failed to submit. Try again.', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<span>Submit Ticket</span><i class="fa-solid fa-paper-plane text-xs"></i>';
+            }
+        };
+
+        window.logout = () => location.reload();
+    </script>
+</body>
+</html>
