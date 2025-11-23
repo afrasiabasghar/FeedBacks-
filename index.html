@@ -7,6 +7,9 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Marked Library for Markdown parsing in Chat -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    
     <style>
         body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f8fafc; }
         .fade-in { animation: fadeIn 0.5s cubic-bezier(0.4, 0, 0.2, 1); }
@@ -23,13 +26,28 @@
         .status-step.completed .circle { background-color: #10b981; border-color: #10b981; color: white; }
         .circle { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #cbd5e1; background: #fff; display: flex; align-items: center; justify-content: center; transition: all 0.3s; font-size: 10px; color: transparent; }
         .status-step.completed .circle::after { content: '\f00c'; font-family: 'Font Awesome 6 Free'; font-weight: 900; }
+
+        /* Chatbot Styles */
+        #chat-widget { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); z-index: 1000; }
+        #chat-window { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); transform-origin: bottom right; z-index: 1001; }
+        .chat-msg { max-width: 80%; padding: 10px 14px; border-radius: 12px; font-size: 0.9rem; line-height: 1.4; margin-bottom: 10px; word-wrap: break-word; }
+        .chat-msg.user { background-color: #2563eb; color: white; align-self: flex-end; border-bottom-right-radius: 2px; }
+        .chat-msg.bot { background-color: #f1f5f9; color: #1e293b; align-self: flex-start; border-bottom-left-radius: 2px; border: 1px solid #e2e8f0; }
+        .typing-dot { width: 6px; height: 6px; background-color: #94a3b8; border-radius: 50%; animation: typing 1.4s infinite ease-in-out both; }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes typing { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
+        /* Markdown Styles inside chat */
+        .chat-msg.bot strong { font-weight: 700; color: #0f172a; }
+        .chat-msg.bot ul { list-style-type: disc; margin-left: 20px; margin-top: 5px; }
+        .chat-msg.bot p { margin-bottom: 5px; }
     </style>
 </head>
 <body class="text-slate-800 antialiased">
 
-    <div id="toast-container" class="fixed top-6 right-6 z-[999] flex flex-col gap-3"></div>
+    <div id="toast-container" class="fixed top-6 right-6 z-[9999] flex flex-col gap-3"></div>
 
-    <div id="app" class="min-h-screen flex flex-col">
+    <div id="app" class="min-h-screen flex flex-col relative">
         
         <!-- Navbar -->
         <nav class="bg-white border-b border-slate-200 sticky top-0 z-40">
@@ -58,7 +76,7 @@
             <div class="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-100 p-8">
                 <div class="text-center mb-8">
                     <h2 class="text-2xl font-bold text-slate-900">Welcome Back</h2>
-                    <p class="text-slate-500 mt-1">Access your secure feedback dashboard</p>
+                    <p class="text-slate-500 mt-1">To submit your complaint or feedback, please enter your Trading Account Number and CNIC.</p>
                 </div>
                 
                 <form onsubmit="handleLogin(event)" class="space-y-5">
@@ -174,15 +192,71 @@
                 </div>
             </div>
         </div>
+
+        <!-- AI CHAT WIDGET -->
+        <div class="fixed bottom-6 right-6 flex flex-col items-end z-[900]">
+            <!-- Chat Window -->
+            <div id="chat-window" class="hidden w-[350px] md:w-[380px] h-[500px] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col mb-4 overflow-hidden transform scale-90 opacity-0">
+                <!-- Chat Header -->
+                <div class="bg-slate-900 p-4 flex justify-between items-center text-white">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center">
+                            <i class="fa-solid fa-robot text-sm"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-sm">Darson Assistant</h3>
+                            <p class="text-[10px] text-slate-400">Sargodha Branch • AI Powered</p>
+                        </div>
+                    </div>
+                    <button onclick="toggleChat()" class="text-slate-400 hover:text-white transition">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+                
+                <!-- Chat Messages Area -->
+                <div id="chat-messages" class="flex-grow p-4 overflow-y-auto flex flex-col gap-3 bg-slate-50">
+                    <div class="chat-msg bot">
+                        Hello! 👋 I am the AI assistant for <strong>Darson Securities (Sargodha Branch)</strong>. How can I help you with account opening or trading today?
+                    </div>
+                </div>
+
+                <!-- Chat Input -->
+                <div class="p-3 bg-white border-t border-slate-100">
+                    <form onsubmit="handleChatSubmit(event)" class="flex gap-2 relative">
+                        <input type="text" id="chatInput" class="flex-grow bg-slate-100 border-0 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Ask about account opening..." autocomplete="off">
+                        <button type="submit" id="chatSendBtn" class="bg-blue-600 hover:bg-blue-700 text-white w-12 rounded-xl flex items-center justify-center transition">
+                            <i class="fa-solid fa-paper-plane"></i>
+                        </button>
+                    </form>
+                    <p class="text-[10px] text-center text-slate-400 mt-2">AI can make mistakes. Please verify info.</p>
+                </div>
+            </div>
+
+            <!-- Chat Button -->
+            <button id="chat-toggle-btn" onclick="toggleChat()" class="w-14 h-14 bg-blue-600 hover:bg-blue-700 text-white rounded-full shadow-lg shadow-blue-600/30 flex items-center justify-center text-2xl transition transform hover:scale-110">
+                <i class="fa-solid fa-comment-dots"></i>
+            </button>
+        </div>
+
     </div>
 
-    <!-- FIREBASE LOGIC -->
+    <!-- FIREBASE & GEMINI LOGIC -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
         import { getFirestore, collection, addDoc, query, where, getDocs, onSnapshot, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore.js";
 
+        // --- GEMINI CONFIGURATION ---
+        // Note: For this preview to work, we use the system injected key.
+        // For your downloaded file, we fallback to the key you provided.
+        const apiKey = ""; 
+        const USER_PROVIDED_KEY = "AIzaSyC6iWb8kLt_bv8rTtN1qW3h7c5YDMP18Q0";
+        
+        const GEMINI_API_KEY = typeof apiKey !== 'undefined' && apiKey ? apiKey : USER_PROVIDED_KEY;
+        const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${GEMINI_API_KEY}`;
+
+        // --- FIREBASE CONFIG ---
         const firebaseConfig = {
-            apiKey: "AIzaSyCzWlIrqD70GOE9ZYtJVjoDilwWFTUkDEg",
+            apiKey: "AIzaSyCzWlIrqD70GOE9ZYtJVjoDilwWFTUkDEg", // Existing Firebase Key
             authDomain: "feedback-sys-ce390.firebaseapp.com",
             databaseURL: "https://feedback-sys-ce390-default-rtdb.firebaseio.com",
             projectId: "feedback-sys-ce390",
@@ -201,7 +275,157 @@
         let currentRating = null;
         let selectedType = 'Feedback';
 
-        // UI Helpers
+        // --- CHATBOT LOGIC ---
+        let chatOpen = false;
+        let chatHistory = []; // To maintain context (training simulation)
+        
+        // This System Instruction "Trains" the model for your specific branch
+        const SYSTEM_INSTRUCTION = `
+            You are a specialized AI support agent for Darson Securities Limited, specifically representing the Sargodha Branch.
+            
+            Your Knowledge Base (Use this to answer):
+            1. Company Website: https://www.darson.com.pk/
+            2. Role: Assist clients with Account Opening, Trading App issues, and general inquiries.
+            3. Contact Information:
+               - **Sargodha Branch:** - Phone: 048-3701141
+                 - WhatsApp: 03060406003
+                 - **Key Person:** Afrasiab Asghar (Equity Trader & Associate Manager Sargodha)
+                 - Email: afrasiab.asghar@darson.com.pk
+               - **Head Office:** - Phone: 021-32470755
+                 - Email: support@darson.com.pk
+            4. Account Opening Requirements (Individual):
+               - Valid CNIC (Front & Back)
+               - Bank Account IBAN Proof (Cheque/Maintenance Cert)
+               - Source of Income Proof (Salary slip/Business letterhead)
+               - **3 Months Bank Statement** (Mandatory)
+               - Nominee CNIC
+               - Mobile Number & Email (Must be registered in your name).
+            5. Sahulat Account: Simplified account for small investors. Requires only:
+               - Valid CNIC
+               - Bank Account IBAN Proof
+            6. Location: Sargodha Branch. 
+            7. Tone: Professional, Polite, Helpful, and trustworthy. You can speak in English or Roman Urdu if the user does.
+            8. Important: If you don't know an answer, direct them to visit the Sargodha branch or call Afrasiab Asghar. Do not make up financial advice.
+            
+            Always keep responses concise (under 100 words) unless detailed steps are asked.
+        `;
+
+        window.toggleChat = () => {
+            chatOpen = !chatOpen;
+            const win = document.getElementById('chat-window');
+            const btnIcon = document.querySelector('#chat-toggle-btn i');
+            
+            if(chatOpen) {
+                win.classList.remove('hidden');
+                // Small delay to allow display block to apply before transition
+                setTimeout(() => {
+                    win.classList.remove('scale-90', 'opacity-0');
+                    win.classList.add('scale-100', 'opacity-100');
+                }, 10);
+                btnIcon.classList.remove('fa-comment-dots');
+                btnIcon.classList.add('fa-chevron-down');
+            } else {
+                win.classList.remove('scale-100', 'opacity-100');
+                win.classList.add('scale-90', 'opacity-0');
+                setTimeout(() => win.classList.add('hidden'), 300);
+                btnIcon.classList.remove('fa-chevron-down');
+                btnIcon.classList.add('fa-comment-dots');
+            }
+        };
+
+        window.handleChatSubmit = async (e) => {
+            e.preventDefault();
+            const input = document.getElementById('chatInput');
+            const btn = document.getElementById('chatSendBtn');
+            const message = input.value.trim();
+            
+            if (!message) return;
+
+            // 1. Add User Message
+            addMessage(message, 'user');
+            input.value = '';
+            input.disabled = true;
+            btn.disabled = true;
+
+            // 2. Show Typing Indicator
+            const typingId = addTypingIndicator();
+
+            try {
+                // 3. Prepare Prompt
+                const contents = [
+                    {
+                        role: "user",
+                        parts: [{ text: `System Instruction: ${SYSTEM_INSTRUCTION} \n User Query: ${message}` }]
+                    }
+                    // In a more complex app, we would append previous chatHistory here
+                ];
+
+                // 4. Call Gemini API
+                const response = await fetch(GEMINI_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: contents
+                    })
+                });
+
+                const data = await response.json();
+                
+                // Remove Typing Indicator
+                document.getElementById(typingId).remove();
+
+                if (data.candidates && data.candidates[0].content) {
+                    const aiText = data.candidates[0].content.parts[0].text;
+                    addMessage(aiText, 'bot');
+                } else {
+                    addMessage("Sorry, I'm having trouble connecting to the server right now. Please try again.", 'bot');
+                }
+
+            } catch (error) {
+                console.error("Gemini Error:", error);
+                if(document.getElementById(typingId)) document.getElementById(typingId).remove();
+                addMessage("Network error. Please check your connection.", 'bot');
+            } finally {
+                input.disabled = false;
+                btn.disabled = false;
+                input.focus();
+            }
+        };
+
+        function addMessage(text, sender) {
+            const container = document.getElementById('chat-messages');
+            const div = document.createElement('div');
+            div.className = `chat-msg ${sender} fade-in`;
+            
+            // Parse Markdown for Bot, Plain text for User
+            if (sender === 'bot') {
+                div.innerHTML = marked.parse(text);
+            } else {
+                div.textContent = text;
+            }
+            
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function addTypingIndicator() {
+            const container = document.getElementById('chat-messages');
+            const id = 'typing-' + Date.now();
+            const div = document.createElement('div');
+            div.id = id;
+            div.className = `chat-msg bot flex gap-1 items-center py-4`;
+            div.innerHTML = `
+                <div class="typing-dot"></div>
+                <div class="typing-dot"></div>
+                <div class="typing-dot"></div>
+            `;
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+            return id;
+        }
+
+
+        // --- EXISTING UI HELPERS ---
         window.updateTypeSelect = (val) => { selectedType = val; };
         
         window.selectRating = (val) => {
